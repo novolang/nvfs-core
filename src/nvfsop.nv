@@ -1505,8 +1505,8 @@ fn read_file(var m: NvfsMachine, entries: [nvfsvol.NvfsEntry], leaf: Str, handle
 fn inline_read(var m: NvfsMachine, handle: Int, e: nvfsvol.NvfsEntry, pos: Int,
                len: Int) -> NvfsProgress []
     let size = bytes.len(e.inline_data)
-    let from = clamp(pos, size)
-    let to = clamp(pos + len, size)
+    let from = int.clamp(pos, 0, size)
+    let to = int.clamp(pos + len, 0, size)
     if to <= from
         finished(var m, NvfsData(bytes.zeros(0)))
     else
@@ -1535,7 +1535,7 @@ fn chain_read(var m: NvfsMachine, handle: Int, e: nvfsvol.NvfsEntry, pos: Int,
     elif not nvfsctz.pointer_is_plausible(e.word_first, m.geometry.block_count)
         broken(var m, NvfsCorrupt)
     else
-        m.read_to = clamp(pos + len, size)
+        m.read_to = int.clamp(pos + len, 0, size)
         m.walk_block = e.word_first
         m.walk_index = nvfsctz.last_index(size, capacity)
         m.walk_target = nvfsctz.index_of_offset(pos, capacity)
@@ -1605,8 +1605,8 @@ fn chain_arrive(var m: NvfsMachine, data: Bytes, payload_start: Int,
     let handle = read_handle(m.op)
     let pos = handle_position_of(m, handle)
     let block_start = m.walk_index * capacity
-    let from = clamp(pos - block_start, capacity)
-    let to = clamp(m.read_to - block_start, capacity)
+    let from = int.clamp(pos - block_start, 0, capacity)
+    let to = int.clamp(m.read_to - block_start, 0, capacity)
     if pos < 0
         // cov: skip — the handle is checked before the chain's walk, and nothing in that walk closes it.
         broken(var m, NvfsNotFound)
@@ -1654,13 +1654,13 @@ fn write_file(var m: NvfsMachine, entries: [nvfsvol.NvfsEntry], leaf: Str, handl
 fn write_inline(var m: NvfsMachine, handle: Int, leaf: Str, e: nvfsvol.NvfsEntry, pos: Int,
                 data: Bytes) -> NvfsProgress []
     let size = bytes.len(e.inline_data)
-    var content = bytes.slice(e.inline_data, 0, clamp(pos, size))
+    var content = bytes.slice(e.inline_data, 0, int.clamp(pos, 0, size))
     if pos > size
         // A write past the end leaves a gap, and a gap on a format with
         // no holes is zeros.
         content = content + bytes.zeros(pos - size)
     content = content + data
-    content = content + bytes.slice(e.inline_data, clamp(pos + bytes.len(data), size), size)
+    content = content + bytes.slice(e.inline_data, int.clamp(pos + bytes.len(data), 0, size), size)
     if bytes.len(content) > m.config.inline_max
         // The file no longer fits inline and a chain cannot be built yet:
         // no space this operation can use.
@@ -1746,17 +1746,6 @@ fn seek_to(var m: NvfsMachine, handle: Int, pos: Int, off: Int, whence: Int,
         target = 0
     handle_move_to(var m, handle, target)
     finished(var m, NvfsPosition(target))
-
-// Whether a value is inside [0, hi].
-@tier(app)
-fn clamp(v: Int, hi: Int) -> Int []
-    if v < 0
-        // cov: skip — `clamp` is private and every caller has already refused a negative value, so the value is never below zero.
-        0
-    elif v > hi
-        hi
-    else
-        v
 
 // ---------------------------------------------------------------------------
 // Commits.

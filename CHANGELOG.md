@@ -5,6 +5,13 @@ All notable changes to nvfs-core are recorded here. The format is
 package follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 with the pre-1.0 rule that a breaking change bumps the MINOR number.
 
+## 0.1.1 — 2026-11-29
+
+### Changed
+
+- The offset clamps of `nvfsop` call `int.clamp(x, 0, hi)`; the private `clamp` is gone. `nvfsgeo.align_up` stays: it answers its input unchanged for an alignment of zero and rounds a negative input toward zero, which `int.ceil_div` does not. No signature or answer changed.
+- The toolchain floor is 0.26.3, the release that has these calls.
+
 ## 0.1.0 — 2026-11-03
 
 ### Changed
